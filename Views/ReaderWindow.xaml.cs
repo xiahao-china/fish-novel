@@ -4,6 +4,8 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Controls;
+using FishNovel.Models;
 using FishNovel.Services;
 
 namespace FishNovel.Views
@@ -20,6 +22,7 @@ namespace FishNovel.Views
         private const int HOTKEY_ID_SETTINGS = 9002;
 
         private bool _isDragging = false;
+        private bool _isJumpingChapter = false;
 
         public ReaderWindow()
         {
@@ -30,6 +33,7 @@ namespace FishNovel.Views
         {
             UpdateConfig();
             PositionAtTaskbar();
+            RefreshChapterSidebar();
 
             // 注册全局快捷键
             var helper = new WindowInteropHelper(this);
@@ -77,11 +81,7 @@ namespace FishNovel.Views
             {
                 ContentText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString(config.FontColor));
                 ContentText.FontSize = config.FontSize;
-                var grid = this.Content as System.Windows.Controls.Grid;
-                if (grid != null)
-                {
-                    grid.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(config.BackgroundColor));
-                }
+                ReadingSurface.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(config.BackgroundColor));
             }
             catch { }
         }
@@ -121,6 +121,12 @@ namespace FishNovel.Views
 
         private void Window_MouseWheel(object sender, MouseWheelEventArgs e)
         {
+            if (ChapterSidebarPopup.IsOpen && ChapterListBox.IsMouseOver)
+            {
+                e.Handled = true;
+                return;
+            }
+
             if (e.Delta < 0)
                 LoadText(BookManager.ReadNext(GetDynamicCharCount()));
             else
@@ -147,7 +153,7 @@ namespace FishNovel.Views
 
         private void Window_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
         {
-            LoadText(BookManager.ReadPrevious(GetDynamicCharCount()));
+            ToggleChapterSidebar();
         }
 
         private void Window_MouseDown(object sender, MouseButtonEventArgs e)
@@ -189,9 +195,62 @@ namespace FishNovel.Views
         {
             var config = ConfigManager.Settings;
             // Provide roughly 25px for the thumb and margins, the rest is divided by FontSize
-            double availableWidth = this.Width - 25; 
+            double availableWidth = ReadingSurface.ActualWidth > 0 ? ReadingSurface.ActualWidth - 25 : this.Width - 25;
             int count = (int)(availableWidth / config.FontSize);
             return count > 0 ? count : 1;
+        }
+
+        public void RefreshChapterSidebar()
+        {
+            ChapterListBox.ItemsSource = BookManager.GetChapters();
+        }
+
+        private void ToggleChapterSidebar()
+        {
+            ChapterSidebarPopup.IsOpen = !ChapterSidebarPopup.IsOpen;
+        }
+
+        private void ChapterListBox_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
+            if (_isJumpingChapter) return;
+            if (ChapterListBox.SelectedItem is not ChapterItem chapter) return;
+
+            try
+            {
+                _isJumpingChapter = true;
+                BookManager.JumpToPosition(chapter.Position);
+                LoadText(BookManager.ReadNext(GetDynamicCharCount()));
+                ChapterSidebarPopup.IsOpen = false;
+            }
+            finally
+            {
+                _isJumpingChapter = false;
+            }
+        }
+
+        private void ChapterListBox_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            var scrollViewer = FindVisualChild<ScrollViewer>(ChapterListBox);
+            if (scrollViewer == null) return;
+
+            if (e.Delta > 0) scrollViewer.LineUp();
+            else scrollViewer.LineDown();
+
+            e.Handled = true;
+        }
+
+        private static T? FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
+        {
+            int childrenCount = VisualTreeHelper.GetChildrenCount(parent);
+            for (int i = 0; i < childrenCount; i++)
+            {
+                DependencyObject child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T typedChild) return typedChild;
+
+                T? descendant = FindVisualChild<T>(child);
+                if (descendant != null) return descendant;
+            }
+            return null;
         }
     }
 }

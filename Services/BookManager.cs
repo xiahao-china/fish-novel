@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using Ude;
 using FishNovel.Models;
 
@@ -13,6 +14,8 @@ namespace FishNovel.Services
         private static Book? _currentBook;
         private static Encoding _currentEncoding = Encoding.UTF8;
         private static readonly Stack<long> _pageStartHistory = new Stack<long>();
+        private static readonly List<ChapterItem> _chapters = new List<ChapterItem>();
+        private static string? _chapterIndexedFilePath;
         private static long _currentBytePosition = 0;
         private static long _pageStartPosition = 0;
         private static readonly string EncodingLogPath =
@@ -130,6 +133,94 @@ namespace FishNovel.Services
             return Encoding.GetEncoding("GB18030");
         }
 
+        private static int GetBomLength(string filePath, Encoding encoding)
+        {
+            try
+            {
+                byte[] preamble = encoding.GetPreamble();
+                if (preamble.Length == 0) return 0;
+                byte[] header = new byte[preamble.Length];
+                using FileStream fs = File.OpenRead(filePath);
+                int read = fs.Read(header, 0, header.Length);
+                if (read != preamble.Length) return 0;
+                for (int i = 0; i < preamble.Length; i++)
+                {
+                    if (header[i] != preamble[i]) return 0;
+                }
+                return preamble.Length;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        private static bool IsChapterLine(string line)
+        {
+            string trimmed = line.Trim();
+            if (trimmed.Length < 3 || trimmed.Length > 80) return false;
+
+            // Match forms like: "第123章", "第一二三章", with optional trailing title text.
+            return Regex.IsMatch(
+                trimmed,
+                @"^(?:#+\s*)?第\s*[0-9０-９零〇一二三四五六七八九十百千万两壹贰叁肆伍陆柒捌玖拾佰仟]+\s*章(?:\s*[：:、.\-—_·]\s*.*|\s+.*)?$");
+        }
+
+        private static void BuildChapterIndexIfNeeded()
+        {
+            if (_currentBook == null || string.IsNullOrWhiteSpace(_currentBook.FilePath)) return;
+            if (_chapterIndexedFilePath == _currentBook.FilePath && _chapters.Count > 0) return;
+
+            _chapters.Clear();
+            _chapterIndexedFilePath = _currentBook.FilePath;
+
+            try
+            {
+                int bomLength = GetBomLength(_currentBook.FilePath, _currentEncoding);
+                long bytePos = bomLength;
+                int lineBreakBytes = _currentEncoding.GetByteCount("\n");
+
+                using FileStream fs = new FileStream(_currentBook.FilePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                using StreamReader reader = new StreamReader(fs, _currentEncoding, true);
+
+                string? line;
+                while ((line = reader.ReadLine()) != null)
+                {
+                    if (IsChapterLine(line))
+                    {
+                        _chapters.Add(new ChapterItem { Title = line.Trim(), Position = bytePos });
+                    }
+                    bytePos += _currentEncoding.GetByteCount(line) + lineBreakBytes;
+                }
+            }
+            catch
+            {
+                // Keep chapter list empty if indexing fails.
+            }
+
+            if (_chapters.Count == 0)
+            {
+                _chapters.Add(new ChapterItem { Title = "开头", Position = 0 });
+            }
+        }
+
+        public static IReadOnlyList<ChapterItem> GetChapters()
+        {
+            BuildChapterIndexIfNeeded();
+            return _chapters;
+        }
+
+        public static void JumpToPosition(long position)
+        {
+            if (_fileStream == null) return;
+            if (position < 0) position = 0;
+            if (position > _fileStream.Length) position = _fileStream.Length;
+
+            _currentBytePosition = position;
+            _pageStartPosition = position;
+            _pageStartHistory.Clear();
+        }
+
         private static string ReadPageFromPosition(long startPosition, int charCount, bool trackHistory)
         {
             if (_fileStream == null || _currentBook == null || charCount <= 0) return string.Empty;
@@ -214,6 +305,8 @@ namespace FishNovel.Services
             if (_currentBytePosition < 0) _currentBytePosition = 0;
             if (_currentBytePosition > _fileStream.Length) _currentBytePosition = _fileStream.Length;
             _pageStartPosition = _currentBytePosition;
+
+            BuildChapterIndexIfNeeded();
         }
 
         public static void CloseBook()
@@ -223,6 +316,8 @@ namespace FishNovel.Services
             _currentBook = null;
             _currentEncoding = Encoding.UTF8;
             _pageStartHistory.Clear();
+            _chapters.Clear();
+            _chapterIndexedFilePath = null;
             _currentBytePosition = 0;
             _pageStartPosition = 0;
         }

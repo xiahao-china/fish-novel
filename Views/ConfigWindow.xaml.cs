@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Windows;
+using System.Windows.Input;
 using Microsoft.Win32;
 using FishNovel.Models;
 using FishNovel.Services;
@@ -56,38 +57,60 @@ namespace FishNovel.Views
             }
         }
 
-        private void DeleteBook_Click(object sender, RoutedEventArgs e)
+        private void BookItem_Click(object sender, MouseButtonEventArgs e)
         {
-            if (BooksListBox.SelectedItem is Book selectedBook)
+            if (sender is FrameworkElement element && element.DataContext is Book book)
             {
-                ConfigManager.Settings.Bookshelf.Remove(selectedBook);
+                OpenBookReader(book);
+            }
+        }
+
+        private void MenuReadBook_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement element && element.DataContext is Book book)
+            {
+                OpenBookReader(book);
+            }
+        }
+
+        private void MenuDeleteBook_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is FrameworkElement element && element.DataContext is Book book)
+            {
+                ConfigManager.Settings.Bookshelf.Remove(book);
                 ConfigManager.Save();
                 BooksListBox.Items.Refresh();
             }
         }
 
-        private void ReadBook_Click(object sender, RoutedEventArgs e)
+        private void OpenBookReader(Book book)
         {
-            if (BooksListBox.SelectedItem is Book selectedBook)
-            {
-                ConfigManager.Settings.CurrentBookIndex = ConfigManager.Settings.Bookshelf.IndexOf(selectedBook);
-                ConfigManager.Save();
-                
-                BookManager.OpenBook(selectedBook);
+            ConfigManager.Settings.CurrentBookIndex = ConfigManager.Settings.Bookshelf.IndexOf(book);
+            ConfigManager.Save();
+            
+            BookManager.OpenBook(book);
 
-                if (ReaderWindowInstance == null)
-                {
-                    ReaderWindowInstance = new ReaderWindow();
-                }
-                
-                ReaderWindowInstance.Show();
-                ReaderWindowInstance.LoadText(BookManager.ReadNext(ReaderWindowInstance.GetDynamicCharCount()));
-                this.Hide();
-            }
-            else
+            if (ReaderWindowInstance == null)
             {
-                MessageBox.Show("请先选择一本书籍");
+                ReaderWindowInstance = new ReaderWindow();
             }
+            
+            ReaderWindowInstance.RefreshChapterSidebar();
+            ReaderWindowInstance.Show();
+            ReaderWindowInstance.LoadText(BookManager.ReadNext(ReaderWindowInstance.GetDynamicCharCount()));
+            this.Hide();
+        }
+
+        private void MenuBookshelf_Checked(object sender, RoutedEventArgs e)
+        {
+            if (BookshelfGrid != null) BookshelfGrid.Visibility = Visibility.Visible;
+            if (SettingsGrid != null) SettingsGrid.Visibility = Visibility.Collapsed;
+        }
+
+        private void MenuSettings_Checked(object sender, RoutedEventArgs e)
+        {
+            if (BookshelfGrid != null) BookshelfGrid.Visibility = Visibility.Collapsed;
+            if (SettingsGrid != null) SettingsGrid.Visibility = Visibility.Visible;
         }
 
         private void SaveSettings_Click(object sender, RoutedEventArgs e)

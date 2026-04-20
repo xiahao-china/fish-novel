@@ -1,69 +1,237 @@
 <Window x:Class="FishNovel.Views.ConfigWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="FishNovel - 配置与书架" Height="450" Width="600"
+        Title="摸鱼小说 - 书架" Height="640" Width="920"
         WindowStartupLocation="CenterScreen"
-        Background="#F5F5F5"
+        Background="#FFFFFF"
         Closing="Window_Closing">
-    <Grid Margin="10">
+
+    <Window.Resources>
+        <Style x:Key="MenuButtonStyle" TargetType="RadioButton">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="15,10" Margin="0,5">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="30" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="icon" Text="{TemplateBinding Tag}" FontFamily="Segoe UI Emoji" FontSize="14" Foreground="#888" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                                <TextBlock x:Name="txt" Grid.Column="1" Text="{TemplateBinding Content}" FontSize="14" FontWeight="Bold" Foreground="#888" VerticalAlignment="Center" Margin="5,0,0,0"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="Black" />
+                                <Setter TargetName="txt" Property="Foreground" Value="White" />
+                                <Setter TargetName="icon" Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="txt" Property="Foreground" Value="#333" />
+                                <Setter TargetName="icon" Property="Foreground" Value="#333" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsChecked" Value="True" />
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="txt" Property="Foreground" Value="White" />
+                                <Setter TargetName="icon" Property="Foreground" Value="White" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="2*"/>
-            <ColumnDefinition Width="10"/>
-            <ColumnDefinition Width="1.5*"/>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Bookshelf -->
-        <Border Grid.Column="0" Background="White" CornerRadius="5" Padding="10">
+        <!-- Sidebar -->
+        <Border BorderBrush="#F0F0F0" BorderThickness="0,0,1,0">
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
-                <TextBlock Text="我的书架" FontSize="18" FontWeight="Bold" Margin="0,0,0,10"/>
-                
-                <ListBox x:Name="BooksListBox" Grid.Row="1" BorderThickness="1" BorderBrush="#E0E0E0" Margin="0,0,0,10">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="5">
-                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14"/>
-                                <TextBlock Text="{Binding FilePath}" FontSize="10" Foreground="Gray" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Text="{Binding Progress, StringFormat={}{0:P2}}" FontSize="10" Foreground="SteelBlue"/>
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
 
-                <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="添加书籍" Width="80" Margin="0,0,10,0" Click="AddBook_Click" Background="#2196F3" Foreground="White" BorderThickness="0" Padding="5"/>
-                    <Button Content="删除" Width="60" Margin="0,0,10,0" Click="DeleteBook_Click" Background="#F44336" Foreground="White" BorderThickness="0" Padding="5"/>
-                    <Button Content="开始阅读" Width="80" Click="ReadBook_Click" Background="#4CAF50" Foreground="White" BorderThickness="0" Padding="5"/>
+                <!-- Header -->
+                <Grid Margin="20,30,20,30">
+                    <TextBlock Text="摸鱼小说" FontSize="22" FontWeight="Black" />
+                    <TextBlock Text="&lt;" HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="#AAA" Cursor="Hand" FontWeight="Bold" />
+                </Grid>
+
+                <!-- Menu -->
+                <StackPanel Grid.Row="1" Margin="10,0">
+                    <RadioButton Content="书架" Tag="📚" Style="{StaticResource MenuButtonStyle}" IsChecked="True" Checked="MenuBookshelf_Checked" />
+                    <RadioButton Content="设置" Tag="⚙️" Style="{StaticResource MenuButtonStyle}" Checked="MenuSettings_Checked" />
                 </StackPanel>
+
+                <!-- Footer -->
+                <Border Grid.Row="2" Margin="15,20,15,20" Background="#F8F8F8" CornerRadius="5" Padding="10">
+                    <TextBlock Text="极简 · 静谧 · 阅读" FontSize="12" Foreground="#999" HorizontalAlignment="Center" />
+                </Border>
             </Grid>
         </Border>
 
-        <!-- Settings -->
-        <Border Grid.Column="2" Background="White" CornerRadius="5" Padding="10">
+        <!-- Main Content: Bookshelf -->
+        <Grid x:Name="BookshelfGrid" Grid.Column="1" Margin="40,30,40,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Header -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <TextBlock Text="我的藏书" FontSize="26" FontWeight="Black" />
+                    <TextBlock Text="LIBRARY / 在文字中寻找静谧" FontSize="11" Foreground="#AAA" Margin="0,5,0,0" />
+                </StackPanel>
+
+                <!-- Search Box -->
+                <Border Grid.Column="1" Background="#F8F8F8" CornerRadius="6" Margin="0,0,15,0" Width="240" Height="36" VerticalAlignment="Center">
+                    <Grid>
+                        <TextBlock Text="🔍" Foreground="#AAA" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="14" />
+                        <TextBox Background="Transparent" BorderThickness="0" VerticalAlignment="Center" Margin="35,0,10,0" Foreground="#333" FontSize="13" />
+                    </Grid>
+                </Border>
+
+                <!-- Add Button -->
+                <Button Grid.Column="2" Width="36" Height="36" Background="Black" Foreground="White" BorderThickness="0" FontSize="22" Cursor="Hand" Click="AddBook_Click" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                <TextBlock Text="+" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-3,0,0" />
+                            </Border>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </Grid>
+
+            <!-- Book Grid -->
+            <ScrollViewer Grid.Row="1" Margin="0,30,0,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl x:Name="BooksListBox">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Width="170" Margin="0,0,22,32">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="238" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+
+                                <!-- Cover -->
+                                <Border CornerRadius="12" ClipToBounds="True" Cursor="Hand" MouseLeftButtonUp="BookItem_Click" Background="#EAEAEA">
+                                    <Border.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="阅读" Click="MenuReadBook_Click" />
+                                            <MenuItem Header="删除" Click="MenuDeleteBook_Click" Foreground="Red" />
+                                        </ContextMenu>
+                                    </Border.ContextMenu>
+                                    
+                                    <Grid>
+                                        <!-- Placeholder Cover Background -->
+                                        <Border>
+                                            <Border.Background>
+                                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                                    <GradientStop Color="#F0F2F5" Offset="0" />
+                                                    <GradientStop Color="#D1D5DB" Offset="1" />
+                                                </LinearGradientBrush>
+                                            </Border.Background>
+                                        </Border>
+                                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="Bold" Foreground="#888" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="14" TextAlignment="Center" Opacity="0.5"/>
+
+                                        <!-- Progress Overlay -->
+                                        <Grid VerticalAlignment="Bottom" Background="#80000000" Height="40">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock Text="{Binding Progress, StringFormat={}{0:P0} 已读}" Foreground="White" FontSize="11" Margin="15,0,15,5" VerticalAlignment="Bottom" />
+                                            <ProgressBar Grid.Row="1" Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="3" Margin="15,0,15,10" Background="#55FFFFFF" Foreground="White" BorderThickness="0" />
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+
+                                <!-- Book Info -->
+                                <StackPanel Grid.Row="1" Margin="5,12,5,0">
+                                    <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="Bold" TextTrimming="CharacterEllipsis" Foreground="#222" />
+                                    <TextBlock Text="未知作者" FontSize="12" Foreground="#999" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Main Content: Settings -->
+        <Grid x:Name="SettingsGrid" Grid.Column="1" Margin="40,30,40,0" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
             <StackPanel>
-                <TextBlock Text="阅读设置" FontSize="18" FontWeight="Bold" Margin="0,0,0,15"/>
-
-                <TextBlock Text="字体大小" Margin="0,5"/>
-                <TextBox x:Name="FontSizeBox" Text="14"/>
-
-                <TextBlock Text="字体颜色 (HEX)" Margin="0,10,0,5"/>
-                <TextBox x:Name="FontColorBox" Text="#FFFFFF"/>
-
-                <TextBlock Text="背景颜色 (HEX)" Margin="0,10,0,5"/>
-                <TextBox x:Name="BgColorBox" Text="#01000000"/>
-
-                <TextBlock Text="窗口宽度" Margin="0,10,0,5"/>
-                <TextBox x:Name="WindowWidthBox" Text="800"/>
-
-                <TextBlock Text="💡 提示：在阅读窗口中，按住 Ctrl+左键 拖动窗口，右侧边缘拖动调整宽度，鼠标中键打开设置。" 
-                           Margin="0,15,0,0" Foreground="Gray" TextWrapping="Wrap" FontSize="11"/>
-
-                <Button Content="保存设置" Margin="0,15,0,0" Click="SaveSettings_Click" Background="#2196F3" Foreground="White" BorderThickness="0" Padding="8"/>
+                <TextBlock Text="阅读设置" FontSize="26" FontWeight="Black" />
+                <TextBlock Text="SETTINGS / 个性化阅读体验" FontSize="11" Foreground="#AAA" Margin="0,5,0,0" />
             </StackPanel>
-        </Border>
+
+            <ScrollViewer Grid.Row="1" Margin="0,30,0,0" VerticalScrollBarVisibility="Auto">
+                <StackPanel MaxWidth="500" HorizontalAlignment="Left">
+                    
+                    <TextBlock Text="字体大小" FontSize="14" FontWeight="Bold" Margin="0,0,0,8"/>
+                    <Border Background="#F8F8F8" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6">
+                        <TextBox x:Name="FontSizeBox" Padding="10" Background="Transparent" BorderThickness="0" />
+                    </Border>
+
+                    <TextBlock Text="字体颜色 (HEX)" FontSize="14" FontWeight="Bold" Margin="0,20,0,8"/>
+                    <Border Background="#F8F8F8" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6">
+                        <TextBox x:Name="FontColorBox" Padding="10" Background="Transparent" BorderThickness="0" />
+                    </Border>
+
+                    <TextBlock Text="背景颜色 (HEX)" FontSize="14" FontWeight="Bold" Margin="0,20,0,8"/>
+                    <Border Background="#F8F8F8" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6">
+                        <TextBox x:Name="BgColorBox" Padding="10" Background="Transparent" BorderThickness="0" />
+                    </Border>
+
+                    <TextBlock Text="窗口初始宽度" FontSize="14" FontWeight="Bold" Margin="0,20,0,8"/>
+                    <Border Background="#F8F8F8" BorderBrush="#E0E0E0" BorderThickness="1" CornerRadius="6">
+                        <TextBox x:Name="WindowWidthBox" Padding="10" Background="Transparent" BorderThickness="0" />
+                    </Border>
+
+                    <Border Background="#F8F8F8" CornerRadius="6" Padding="15" Margin="0,30,0,0">
+                        <TextBlock Text="💡 提示：在阅读窗口中，按住 Ctrl+左键 拖动窗口，右侧边缘拖动调整宽度，鼠标中键打开设置。" 
+                                   Foreground="#666" TextWrapping="Wrap" FontSize="12" LineHeight="20"/>
+                    </Border>
+
+                    <Button Content="保存设置" Margin="0,30,0,0" Click="SaveSettings_Click" Background="Black" Foreground="White" BorderThickness="0" Padding="0,12" FontSize="14" FontWeight="Bold" Cursor="Hand" Width="120" HorizontalAlignment="Left">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <Border Background="{TemplateBinding Background}" CornerRadius="6">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </Window>

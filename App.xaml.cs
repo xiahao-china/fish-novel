@@ -16,7 +16,7 @@ namespace FishNovel
             _notifyIcon = new System.Windows.Forms.NotifyIcon();
             _notifyIcon.Icon = System.Drawing.SystemIcons.Application;
             _notifyIcon.Visible = true;
-            _notifyIcon.Text = "FishNovel - 摸鱼阅读";
+            _notifyIcon.Text = "摸鱼小说";
             _notifyIcon.DoubleClick += (s, args) => ShowConfigWindow();
 
             var contextMenu = new System.Windows.Forms.ContextMenuStrip();
