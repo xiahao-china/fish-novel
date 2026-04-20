@@ -20,9 +20,12 @@ namespace FishNovel.Views
         private const int HOTKEY_ID_NEXT = 9000;
         private const int HOTKEY_ID_PREV = 9001;
         private const int HOTKEY_ID_SETTINGS = 9002;
+        private const int HOTKEY_ID_TOGGLE_CONTENT = 9003;
 
         private bool _isDragging = false;
         private bool _isJumpingChapter = false;
+        private bool _isContentHidden = false;
+        private bool _suppressNextLeftButtonUpPageTurn = false;
 
         public ReaderWindow()
         {
@@ -46,6 +49,8 @@ namespace FishNovel.Views
             RegisterHotKey(helper.Handle, HOTKEY_ID_PREV, 0x0001, 0x25); 
             // Ctrl (0x0002) + Alt (0x0001) + S (0x53)
             RegisterHotKey(helper.Handle, HOTKEY_ID_SETTINGS, 0x0001 | 0x0002, 0x53); 
+            // Alt (0x0001) + E (0x45)
+            RegisterHotKey(helper.Handle, HOTKEY_ID_TOGGLE_CONTENT, 0x0001, 0x45);
         }
 
         private IntPtr HwndHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -60,6 +65,8 @@ namespace FishNovel.Views
                     LoadText(BookManager.ReadPrevious(GetDynamicCharCount()));
                 else if (id == HOTKEY_ID_SETTINGS)
                     OpenConfig();
+                else if (id == HOTKEY_ID_TOGGLE_CONTENT)
+                    ToggleContentVisibility();
             }
             return IntPtr.Zero;
         }
@@ -70,6 +77,7 @@ namespace FishNovel.Views
             UnregisterHotKey(helper.Handle, HOTKEY_ID_NEXT);
             UnregisterHotKey(helper.Handle, HOTKEY_ID_PREV);
             UnregisterHotKey(helper.Handle, HOTKEY_ID_SETTINGS);
+            UnregisterHotKey(helper.Handle, HOTKEY_ID_TOGGLE_CONTENT);
         }
 
         public void UpdateConfig()
@@ -144,6 +152,21 @@ namespace FishNovel.Views
 
         private void Window_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            if (_suppressNextLeftButtonUpPageTurn)
+            {
+                _suppressNextLeftButtonUpPageTurn = false;
+                _isDragging = false;
+                return;
+            }
+
+            // When chapter sidebar is open, left click should be used for chapter interaction,
+            // not for turning pages.
+            if (ChapterSidebarPopup.IsOpen)
+            {
+                _isDragging = false;
+                return;
+            }
+
             if (!_isDragging)
             {
                 LoadText(BookManager.ReadNext(GetDynamicCharCount()));
@@ -167,6 +190,13 @@ namespace FishNovel.Views
         private void OpenConfig()
         {
             App.ShowConfigWindow();
+        }
+
+        private void ToggleContentVisibility()
+        {
+            _isContentHidden = !_isContentHidden;
+            ContentText.Opacity = _isContentHidden ? 0 : 1;
+            HiddenHintText.Visibility = _isContentHidden ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void Thumb_DragDelta(object sender, System.Windows.Controls.Primitives.DragDeltaEventArgs e)
@@ -218,8 +248,11 @@ namespace FishNovel.Views
             try
             {
                 _isJumpingChapter = true;
+                // A chapter click can close the popup and then trigger window-level left-up.
+                // Suppress a single page-turn to avoid overriding chapter jump.
+                _suppressNextLeftButtonUpPageTurn = true;
                 BookManager.JumpToPosition(chapter.Position);
-                LoadText(BookManager.ReadNext(GetDynamicCharCount()));
+                LoadText(BookManager.ReadCurrentRefresh(GetDynamicCharCount()));
                 ChapterSidebarPopup.IsOpen = false;
             }
             finally

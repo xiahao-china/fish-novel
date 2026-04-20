@@ -12,7 +12,7 @@
         LocationChanged="Window_LocationChanged"
         Loaded="Window_Loaded"
         Closed="Window_Closed">
-    <Grid ToolTip="按住 Ctrl+左键 拖动窗口，右键展开章节侧栏，鼠标中键打开设置">
+    <Grid ToolTip="按住 Ctrl+左键 拖动窗口，右键展开章节侧栏，Alt+E 隐藏/显示正文，鼠标中键打开设置">
         <Border x:Name="ReadingSurface" Background="{Binding BackgroundColor}">
             <Grid>
                 <TextBlock x:Name="ContentText"
@@ -22,6 +22,14 @@
                        VerticalAlignment="Center"
                        HorizontalAlignment="Center"
                        TextWrapping="NoWrap"/>
+                <TextBlock x:Name="HiddenHintText"
+                       Text="正文已隐藏，按 Alt+E 恢复"
+                       Foreground="#AAFFFFFF"
+                       FontSize="12"
+                       VerticalAlignment="Center"
+                       HorizontalAlignment="Center"
+                       Visibility="Collapsed"
+                       IsHitTestVisible="False"/>
             
                 <!-- 拖动边缘调整宽度 -->
                 <Thumb Width="15" HorizontalAlignment="Right" Cursor="SizeWE" 

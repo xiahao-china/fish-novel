@@ -241,50 +241,76 @@ namespace FishNovel.Services
             Decoder decoder = _currentEncoding.GetDecoder();
             byte[] byteBuffer = new byte[4096];
             char[] charBuffer = new char[charCount];
+            char[] singleCharBuffer = new char[1];
             int totalChars = 0;
+            bool endedByLineBreak = false;
 
-            while (totalChars < charCount && _fileStream.Position < _fileStream.Length)
+            while (totalChars < charCount && _fileStream.Position < _fileStream.Length && !endedByLineBreak)
             {
                 int bytesRead = _fileStream.Read(byteBuffer, 0, byteBuffer.Length);
                 if (bytesRead <= 0) break;
 
-                decoder.Convert(
-                    byteBuffer,
-                    0,
-                    bytesRead,
-                    charBuffer,
-                    totalChars,
-                    charCount - totalChars,
-                    false,
-                    out int bytesUsed,
-                    out int charsUsed,
-                    out _);
+                int chunkOffset = 0;
+                while (chunkOffset < bytesRead && totalChars < charCount)
+                {
+                    decoder.Convert(
+                        byteBuffer,
+                        chunkOffset,
+                        bytesRead - chunkOffset,
+                        singleCharBuffer,
+                        0,
+                        1,
+                        false,
+                        out int bytesUsed,
+                        out int charsUsed,
+                        out _);
 
-                totalChars += charsUsed;
+                    if (bytesUsed == 0 && charsUsed == 0)
+                    {
+                        // Need more bytes to complete current character.
+                        break;
+                    }
+
+                    chunkOffset += bytesUsed;
+
+                    if (charsUsed == 0) continue;
+
+                    char ch = singleCharBuffer[0];
+
+                    // CRLF text should terminate at LF; ignore CR itself.
+                    if (ch == '\r') continue;
+                    if (ch == '\n')
+                    {
+                        endedByLineBreak = true;
+                        break;
+                    }
+
+                    charBuffer[totalChars++] = ch;
+                }
 
                 // Push unread bytes back so next page starts at the exact byte boundary.
-                int unreadBytes = bytesRead - bytesUsed;
+                int unreadBytes = bytesRead - chunkOffset;
                 if (unreadBytes > 0)
                 {
                     _fileStream.Position -= unreadBytes;
                 }
 
-                if (charsUsed == 0 && bytesUsed == 0)
+                if (chunkOffset == 0 && _fileStream.Position < _fileStream.Length)
                 {
                     // Safety guard for malformed bytes to avoid infinite loops.
-                    if (_fileStream.Position < _fileStream.Length)
-                    {
-                        _fileStream.Position += 1;
-                    }
+                    _fileStream.Position += 1;
                 }
             }
-
-            if (totalChars == 0) return "--- 已到文件末尾 ---";
 
             _currentBytePosition = _fileStream.Position;
             _currentBook.CurrentPosition = _currentBytePosition;
             _currentBook.Progress = _fileStream.Length == 0 ? 1.0 : (double)_currentBytePosition / _fileStream.Length;
             ConfigManager.Save();
+
+            if (totalChars == 0)
+            {
+                return _currentBytePosition >= _fileStream.Length ? "--- 已到文件末尾 ---" : string.Empty;
+            }
 
             return new string(charBuffer, 0, totalChars).Replace("\r", "").Replace("\n", " ");
         }
@@ -340,7 +366,10 @@ namespace FishNovel.Services
                 return ReadPageFromPosition(previousStart, charCount, false);
             }
 
-            return ReadPageFromPosition(0, charCount, false);
+            // If we don't have enough history (e.g. right after chapter jump),
+            // avoid jumping to file start unexpectedly.
+            long fallbackStart = _pageStartPosition > 0 ? _pageStartPosition : 0;
+            return ReadPageFromPosition(fallbackStart, charCount, false);
         }
 
         public static string ReadCurrentRefresh(int charCount)
